@@ -1,0 +1,61 @@
+
+public static final String CHANNEL_ID = "temp_channel";
+
+
+
+public static void createChannel(Context context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(
+                    CHANNEL_ID, "Alerts", NotificationManager.IMPORTANCE_HIGH
+            );
+            NotificationManager manager = context.getSystemService(NotificationManager.class);
+            if (manager != null) {
+                manager.createNotificationChannel(channel);
+            }
+        }
+    }
+
+
+
+
+
+public static void checkAndSendNotification(Context context, float currentTemp) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        boolean isWarned30 = prefs.getBoolean("isWarned30", false);
+        boolean isWarned40 = prefs.getBoolean("isWarned40", false);
+
+        NotificationManagerCompat notificationManager = NotificationManagerCompat.from(context);
+
+        if (currentTemp >= 40.0f) {
+            if (!isWarned40) {
+                NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
+                        .setSmallIcon(R.mipmap.ic_launcher)
+                        .setContentTitle("🚨 Danger: Extreme High Temp!")
+                        .setContentText("ESP32 Sensor-এ তাপমাত্রা " + currentTemp + "°C এ পৌঁছেছে!")
+                        .setPriority(NotificationCompat.PRIORITY_HIGH)
+                        .setAutoCancel(true);
+
+                if (Build.VERSION.SDK_INT < 33 || ActivityCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+                    notificationManager.notify(1002, builder.build());
+                    prefs.edit().putBoolean("isWarned40", true).putBoolean("isWarned30", true).apply();
+                }
+            }
+        } else if (currentTemp >= 30.0f) {
+            prefs.edit().putBoolean("isWarned40", false).apply();
+            if (!isWarned30) {
+                NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
+                        .setSmallIcon(R.mipmap.ic_launcher)
+                        .setContentTitle("⚠️ Warning: High Temperature!")
+                        .setContentText("ESP32 Sensor-এ তাপমাত্রা " + currentTemp + "°C পাওয়া গেছে!")
+                        .setPriority(NotificationCompat.PRIORITY_HIGH)
+                        .setAutoCancel(true);
+
+                if (Build.VERSION.SDK_INT < 33 || ActivityCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+                    notificationManager.notify(1001, builder.build());
+                    prefs.edit().putBoolean("isWarned30", true).apply();
+                }
+            }
+        } else {
+            prefs.edit().putBoolean("isWarned30", false).putBoolean("isWarned40", false).apply();
+        }
+    }
